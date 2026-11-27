@@ -1,26 +1,39 @@
 <template>
-  <CardHeader class="border-b p-6 max-sm:p-4">
-    <RcScreenHeader
-      :title="$t('room_correction.adjust_sound')"
-      :subtitle="playerName"
-    />
-  </CardHeader>
-  <CardContent class="grid gap-6 p-6 max-sm:p-4">
+  <template v-if="naming">
+    <CardHeader class="border-b p-6 max-sm:p-4">
+      <RcScreenHeader
+        :title="$t('room_correction.adjust_sound')"
+        :subtitle="playerName"
+      />
+    </CardHeader>
+    <CardContent class="grid gap-6 p-6 max-sm:p-4">
+      <RcSaveStep :player-name="playerName" :busy="busy" @save="saveChoice">
+        <template #start>
+          <Button type="button" variant="outline" @click="naming = false">
+            {{ $t("room_correction.save.back") }}
+          </Button>
+        </template>
+      </RcSaveStep>
+    </CardContent>
+  </template>
+  <!-- stays mounted under the name step to keep what the user set -->
+  <RcResultStep
+    v-show="!naming"
+    ref="resultStep"
+    :session="session"
+    :player-name="playerName"
+    :designing="designing"
+    :run-preview="preview"
+    @design="design"
+    @save="naming = true"
+    @discard="emit('discard')"
+  >
     <slot />
-    <p class="text-sm text-muted-foreground">
-      {{ $t("room_correction.save.recommended") }}
-    </p>
-    <RcSaveStep :player-name="playerName" :busy="busy" @save="saveSelected">
-      <template #start>
-        <Button type="button" variant="outline" @click="confirmDiscard">
-          {{ $t("room_correction.result.discard") }}
-        </Button>
-      </template>
-    </RcSaveStep>
-  </CardContent>
+  </RcResultStep>
 </template>
 
 <script setup lang="ts">
+import { ref, useTemplateRef } from "vue";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardHeader } from "@/components/ui/card";
 import type {
@@ -28,14 +41,16 @@ import type {
   RoomCorrectionSession,
   RoomCorrectionVariant,
 } from "@/composables/room-correction/types";
-import { eventbus } from "@/plugins/eventbus";
-import { $t } from "@/plugins/i18n";
+import { useResultDesign } from "@/composables/room-correction/useResultDesign";
+import type { SessionRun } from "@/composables/room-correction/useRoomCorrectionSession";
+import RcResultStep from "./RcResultStep.vue";
 import RcSaveStep from "./RcSaveStep.vue";
 import RcScreenHeader from "./RcScreenHeader.vue";
 
 const props = defineProps<{
   session: RoomCorrectionSession & { result: RoomCorrectionResult };
   playerName: string;
+  run: SessionRun;
   // resolves to false when the server refused the save
   save: (
     variant: RoomCorrectionVariant,
@@ -45,16 +60,16 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ saved: []; discard: [] }>();
 
-async function saveSelected(name: string | null) {
-  if (await props.save(props.session.result.selected, name)) emit("saved");
-}
+const { designing, preview, design } = useResultDesign(
+  () => props.session,
+  props.run,
+);
+const naming = ref(false);
+const resultStep = useTemplateRef("resultStep");
 
-function confirmDiscard() {
-  eventbus.emit("deleteConfirmationDialog", {
-    title: $t("room_correction.result.discard_title"),
-    message: $t("room_correction.result.discard_text"),
-    confirmLabel: $t("room_correction.result.discard"),
-    onConfirm: () => emit("discard"),
-  });
+// another device can switch the version while the name is typed
+async function saveChoice(name: string | null) {
+  const variant = resultStep.value?.variant;
+  if (variant && (await props.save(variant, name))) emit("saved");
 }
 </script>

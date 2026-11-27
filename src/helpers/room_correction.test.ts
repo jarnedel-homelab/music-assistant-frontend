@@ -24,6 +24,7 @@ const ERROR_CODES: Record<
   invalid_state: true,
   unknown_session: true,
   unknown_profile: true,
+  unknown_variant: true,
   too_few_spots: true,
   playback_failed: true,
   analysis_failed: true,

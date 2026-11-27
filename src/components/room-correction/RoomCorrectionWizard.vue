@@ -5,6 +5,7 @@
         v-if="resultSession"
         :session="resultSession"
         :player-name="playerName"
+        :run="run"
         :save="save"
         :busy="busy"
         @saved="finished"
