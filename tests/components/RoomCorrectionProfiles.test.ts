@@ -37,6 +37,7 @@ function mountPage() {
       stubs: {
         RcAppHandover: true,
         RcProfileList: true,
+        RcPhoneProgress: true,
       },
     },
   });
@@ -88,6 +89,7 @@ describe("RoomCorrectionProfiles", () => {
       const wrapper = mountPage();
 
       expect(wrapper.text()).toContain("is not saved yet");
+      expect(wrapper.text()).not.toContain("measurement is running");
       const resume = wrapper
         .findAll("button")
         .find((button) => button.text() === "Continue")!;
@@ -96,4 +98,15 @@ describe("RoomCorrectionProfiles", () => {
       expect(wrapper.emitted("continue")).toEqual([["session-1"]]);
     },
   );
+
+  it("points to a measurement that runs on another device", () => {
+    running.value = {
+      session_id: "session-1",
+      state: "measuring",
+    };
+
+    expect(mountPage().text()).toContain(
+      "A measurement is running on this speaker.",
+    );
+  });
 });

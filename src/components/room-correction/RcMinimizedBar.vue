@@ -108,7 +108,9 @@ function back() {
   void router.push({
     name: ADJUST_ROUTE,
     params: { playerId: restored.playerId },
-    query: { resume: restored.sessionId },
+    query: restored.joined
+      ? { session: restored.sessionId }
+      : { resume: restored.sessionId },
   });
 }
 </script>

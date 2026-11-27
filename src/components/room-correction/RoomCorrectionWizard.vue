@@ -176,10 +176,15 @@ import RcStoppedStep from "./RcStoppedStep.vue";
 const props = defineProps<{
   playerId: string;
   playerName: string;
+  // a session another device runs, to follow and drive from here too
+  joinSessionId?: string;
   // this device's own session with a result, opened again
   resumeSessionId?: string;
 }>();
-const emit = defineEmits<{ close: []; minimize: [sessionId: string] }>();
+const emit = defineEmits<{
+  close: [];
+  minimize: [sessionId: string, joined: boolean];
+}>();
 
 type WizardStep = "setup" | "phone_check" | "measuring" | "result";
 const STEPS: WizardStep[] = ["setup", "phone_check", "measuring", "result"];
@@ -203,6 +208,7 @@ const {
   run,
   start,
   resume,
+  join,
   detach,
   cancel,
   discard,
@@ -213,7 +219,7 @@ const steps = useMeasuring(sessionId, run);
 const capture = useNativeCapture(sessionId);
 
 // a session this page opens instead of starting one, until Try again measures anew
-const opens = ref(!!props.resumeSessionId);
+const opens = ref(!!(props.joinSessionId || props.resumeSessionId));
 const opening = ref(false);
 // the user went back from a refused spot to change the test volume
 const settingVolume = ref(false);
@@ -311,10 +317,10 @@ function tryAgain() {
   session.value = null;
 }
 
-async function openSession(sessionId: string) {
+async function openSession(sessionId: string, own = true) {
   if (minimizedSession.value?.sessionId === sessionId) restoreSession();
   opening.value = true;
-  const opened = await resume(sessionId);
+  const opened = await (own ? resume(sessionId) : join(sessionId));
   opening.value = false;
   if (!opened) emit("close");
 }
@@ -323,8 +329,9 @@ function minimize() {
   if (!session.value) return;
   detach();
   store.activePlayerId = props.playerId;
-  minimizeSession(session.value);
-  emit("minimize", session.value.session_id);
+  const joined = session.value.session_id === props.joinSessionId;
+  minimizeSession(session.value, joined);
+  emit("minimize", session.value.session_id, joined);
 }
 
 /** Whether leaving may go ahead now, otherwise asks and calls `leave` once the user agrees. */
@@ -372,7 +379,8 @@ watch(
 );
 
 onMounted(() => {
-  if (props.resumeSessionId) void openSession(props.resumeSessionId);
+  if (props.joinSessionId) void openSession(props.joinSessionId, false);
+  else if (props.resumeSessionId) void openSession(props.resumeSessionId);
 });
 
 defineExpose({ confirmLeave });

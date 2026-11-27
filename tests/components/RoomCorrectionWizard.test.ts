@@ -44,6 +44,7 @@ const { state, client, companion } = vi.hoisted(() => ({
     refusal: null as string | null,
     cancelFails: false,
     start: vi.fn(),
+    join: vi.fn(),
     discard: vi.fn<() => void>(),
     cancel: vi.fn<() => void>(),
   },
@@ -77,6 +78,7 @@ vi.mock(
       useRoomCorrectionSession: () => {
         const session = ref(state.session);
         state.live = session;
+        const detached = ref(false);
         const end = (spy: () => void) => async () => {
           spy();
           if (!state.cancelFails) session.value = null;
@@ -85,13 +87,18 @@ vi.mock(
           session,
           busy: computed(() => false),
           refusal: ref(state.refusal),
-          detached: ref(false),
+          detached,
           run: async (action: () => Promise<unknown>) => {
             await action();
             return true;
           },
           start: state.start,
           resume: vi.fn(async () => true),
+          join: vi.fn(async (sessionId: string) => {
+            state.join(sessionId);
+            detached.value = true;
+            return true;
+          }),
           detach: vi.fn(),
           cancel: end(state.cancel),
           discard: end(state.discard),
@@ -126,7 +133,7 @@ beforeEach(() => {
 
 function mountWizard(
   current: RoomCorrectionSession | null,
-  props: { resumeSessionId?: string } = {},
+  props: { resumeSessionId?: string; joinSessionId?: string } = {},
 ) {
   state.session = current;
   return shallowMount(RoomCorrectionWizard, {
@@ -233,6 +240,13 @@ describe("RoomCorrectionWizard", () => {
     await flushPromises();
 
     expect(companion.stopCompanionCapture).toHaveBeenCalledWith("session-1");
+  });
+
+  it("follows a session another device runs instead of taking it over", async () => {
+    mountWizard(sessionIn("measuring"), { joinSessionId: "session-1" });
+    await flushPromises();
+
+    expect(state.join).toHaveBeenCalledWith("session-1");
   });
 
   it("offers no local stop in a browser, which cannot record", async () => {
@@ -361,6 +375,20 @@ describe("RoomCorrectionWizard", () => {
     wrapper.findComponent(RcResultFlow).vm.$emit("chooseMusic");
 
     expect(store.activePlayerId).toBe("player-1");
+    restoreSession();
+  });
+
+  it("keeps a session it follows from another device as followed in the bar", async () => {
+    const wrapper = mountWizard(
+      sessionIn("result", { result: roomCorrectionResult() }),
+      { joinSessionId: "session-1" },
+    );
+    await flushPromises();
+
+    wrapper.findComponent(RcResultFlow).vm.$emit("chooseMusic");
+
+    expect(wrapper.emitted("minimize")).toEqual([["session-1", true]]);
+    expect(minimizedSession.value?.joined).toBe(true);
     restoreSession();
   });
 

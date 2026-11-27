@@ -12,6 +12,8 @@ import type { RoomCorrectionSession, RoomCorrectionVariant } from "./types";
 interface MinimizedSession {
   sessionId: string;
   playerId: string;
+  // another device runs the session, so leaving its page ends nothing
+  joined: boolean;
   preview: RoomCorrectionVariant | null;
   // a switch of the preview is not heard yet
   switching: boolean;
@@ -62,11 +64,15 @@ async function refresh(connected: boolean) {
 export const minimizedSession = readonly(minimized);
 
 /** Collapses a session's comparison into the bar until it ends or is opened again. */
-export function minimizeSession(session: RoomCorrectionSession) {
+export function minimizeSession(
+  session: RoomCorrectionSession,
+  joined = false,
+) {
   clear();
   minimized.value = {
     sessionId: session.session_id,
     playerId: session.player_id,
+    joined,
     preview: session.preview,
     switching: session.preview_switching,
     selected: session.result?.selected ?? null,

@@ -4335,6 +4335,8 @@
         "stopped_title": "Measurement stopped",
         "stopped_elsewhere": "Stopped on another device.",
         "running": {
+            "text": "A measurement is running on this speaker.",
+            "open": "Open",
             "replace_title": "Start a new measurement?",
             "replace_text": "Starting here stops the measurement on the other device.",
             "replace": "Start here"
@@ -4416,6 +4418,16 @@
             "dip_lift_description": "Lifts wide dips every spot shows, by up to 6 dB.",
             "pair_cancel": "Cancel ringing with both speakers",
             "pair_cancel_description": "One speaker helps stop a note the other started."
+        },
+        "phone": {
+            "measuring": "Measuring on your phone",
+            "measuring_mic": "Measuring in the desktop app",
+            "measuring_other": "Measuring on another device",
+            "stop": "Stop measuring",
+            "stop_title": "Stop the measurement?",
+            "stop_text": "The measurement on your phone ends and its spots are lost.",
+            "stop_text_mic": "The measurement in the desktop app ends and its spots are lost.",
+            "stop_text_other": "The measurement on the other device ends and its spots are lost."
         },
         "unsaved": {
             "title": "Unsaved measurement",
