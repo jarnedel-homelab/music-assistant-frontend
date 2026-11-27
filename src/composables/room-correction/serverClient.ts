@@ -4,6 +4,7 @@ import { EventType } from "@/plugins/api/interfaces";
 import type {
   ProfileFile,
   RoomCorrectionMode,
+  RoomCorrectionOptions,
   RoomCorrectionProfile,
   RoomCorrectionSession,
   RoomCorrectionSetting,
@@ -67,8 +68,11 @@ export const serverClient = {
   preview: (sessionId: string, variant: RoomCorrectionVariant | null) =>
     sessionCommand("preview", { session_id: sessionId, variant }),
   // resolves once the selected version is designed, the sound replaces the result's
-  design: (sessionId: string, sound: RoomCorrectionSound) =>
-    sessionCommand("design", { session_id: sessionId, sound }),
+  design: (
+    sessionId: string,
+    sound: RoomCorrectionSound | null,
+    options: RoomCorrectionOptions | null,
+  ) => sessionCommand("design", { session_id: sessionId, sound, options }),
   // ends the session, null lets the server name the new profile
   saveProfile: (
     sessionId: string,

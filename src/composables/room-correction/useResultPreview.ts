@@ -34,6 +34,12 @@ export function useResultPreview(
     void sendPreview(on ? variant.value : "off");
   }
 
+  function pickVariant(value: RoomCorrectionVariant) {
+    variant.value = value;
+    // while Off plays, the pick waits for On, as a preview of it would end Off
+    if (correctionOn.value !== false) void sendPreview(value);
+  }
+
   // only a preview this device did not send changes what is shown, as its own picks show already
   function followPreview(preview: RoomCorrectionVariant | null) {
     const index = sent.value.indexOf(preview);
@@ -66,5 +72,6 @@ export function useResultPreview(
     correctionOn,
     pending,
     setCorrection,
+    pickVariant,
   };
 }

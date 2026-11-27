@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import type {
   RoomCorrectionErrorCode,
   RoomCorrectionProfile,
+  RoomCorrectionResult,
 } from "@/composables/room-correction/types";
 import { ApiCommandError } from "@/plugins/api/errors";
 import {
   commandErrorMessage,
+  designOptionKeys,
   errorMessage,
   profileDetails,
 } from "./room_correction";
@@ -19,6 +21,9 @@ const ERROR_CODES: Record<
 > = {
   no_volume_control: true,
   grouped_player: true,
+  room_mode: true,
+  quick: true,
+  phase_unusable: true,
   no_capture: true,
   capture_lost: true,
   invalid_state: true,
@@ -29,6 +34,7 @@ const ERROR_CODES: Record<
   playback_failed: true,
   analysis_failed: true,
   replaced: true,
+  no_pair_cancel: true,
   idle_closed: true,
 };
 
@@ -60,6 +66,20 @@ describe("commandErrorMessage", () => {
     const err = new ApiCommandError("Player is not available", 0);
 
     expect(commandErrorMessage(err)).toBe("Player is not available");
+  });
+});
+
+describe("designOptionKeys", () => {
+  it("shows the options the server offers in its order, leaving out one this client does not know", () => {
+    const fromNewerServer: Pick<RoomCorrectionResult, "available_options"> =
+      JSON.parse(
+        '{"available_options": ["dip_lift", "new_option", "full_range"]}',
+      );
+
+    expect(designOptionKeys(fromNewerServer)).toEqual([
+      "dip_lift",
+      "full_range",
+    ]);
   });
 });
 

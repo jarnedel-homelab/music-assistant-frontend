@@ -1,5 +1,7 @@
 import type {
+  RoomCorrectionOption,
   RoomCorrectionProfile,
+  RoomCorrectionResult,
   RoomCorrectionSound,
   RoomCorrectionState,
 } from "@/composables/room-correction/types";
@@ -57,6 +59,10 @@ export function formatFrequency(hz: number): string {
   return `${Number((hz / HZ_PER_KHZ).toFixed(1))} kHz`;
 }
 
+export function variantTitle(variant: string): string {
+  return $t(`room_correction.result.variants.${variant}.title`);
+}
+
 function soundSummary(sound: RoomCorrectionSound): string | null {
   const parts: string[] = [];
   const preset = `room_correction.sound.presets.${sound.preset}`;
@@ -99,6 +105,15 @@ export function profileDetails(
   const sound = soundSummary(profile.sound);
   if (sound) parts.push(sound);
   return parts.join(" · ");
+}
+
+/** The design options that can change this result now, in the server's order. */
+export function designOptionKeys(
+  result: Pick<RoomCorrectionResult, "available_options">,
+): RoomCorrectionOption[] {
+  return result.available_options.filter((key) =>
+    hasText(`room_correction.options.${key}`),
+  );
 }
 
 export function formatMeasuredAt(epochSeconds: number): string {
