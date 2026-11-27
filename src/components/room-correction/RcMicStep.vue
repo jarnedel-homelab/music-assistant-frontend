@@ -1,0 +1,72 @@
+<template>
+  <div class="grid gap-6">
+    <div class="grid gap-1">
+      <h2 class="text-base font-semibold">
+        {{ $t("room_correction.mic.title") }}
+      </h2>
+      <p class="text-sm text-muted-foreground">
+        {{ $t("room_correction.mic.intro") }}
+      </p>
+    </div>
+    <Alert v-if="session.can_finish" variant="info">
+      <Info />
+      <AlertDescription>
+        {{ $t("room_correction.mic.lost") }}
+      </AlertDescription>
+    </Alert>
+    <RcComputerCapture
+      v-if="inputs"
+      :inputs="inputs"
+      :starting="starting"
+      @start="(deviceId, channel) => emit('useComputer', deviceId, channel)"
+      @refresh="emit('refreshInputs')"
+    />
+    <Alert v-if="micError" variant="warning">
+      <TriangleAlert />
+      <AlertDescription>{{ micError }}</AlertDescription>
+    </Alert>
+    <p
+      class="flex items-center gap-2 text-sm text-muted-foreground"
+      aria-live="polite"
+    >
+      <Spinner class="size-4" />
+      {{ $t("room_correction.mic.waiting") }}
+    </p>
+    <RcActions>
+      <template #start>
+        <Button variant="outline" @click="emit('cancel')">
+          {{ $t("cancel") }}
+        </Button>
+      </template>
+      <Button v-if="session.can_finish" :loading="busy" @click="emit('finish')">
+        {{ $t("room_correction.measure.finish") }}
+      </Button>
+    </RcActions>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { Info, TriangleAlert } from "@lucide/vue";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import type { RoomCorrectionSession } from "@/composables/room-correction/types";
+import type { AudioInput } from "@/plugins/companion";
+import RcActions from "./RcActions.vue";
+import RcComputerCapture from "./RcComputerCapture.vue";
+
+defineProps<{
+  session: RoomCorrectionSession;
+  // null when this client cannot record through the computer's inputs
+  inputs: AudioInput[] | null;
+  starting: boolean;
+  micError: string | null;
+  busy: boolean;
+}>();
+const emit = defineEmits<{
+  useComputer: [deviceId: string, channel: number];
+  refreshInputs: [];
+  finish: [];
+  cancel: [];
+}>();
+</script>

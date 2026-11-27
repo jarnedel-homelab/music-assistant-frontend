@@ -12,8 +12,23 @@ import {
 
 const UNKNOWN = "Something went wrong. Try again.";
 
-const ERROR_CODES: Record<Exclude<RoomCorrectionErrorCode, "unknown">, true> = {
+// session_exists starts the replace question and never shows as a text
+const ERROR_CODES: Record<
+  Exclude<RoomCorrectionErrorCode, "unknown" | "session_exists">,
+  true
+> = {
+  no_volume_control: true,
+  grouped_player: true,
+  no_capture: true,
+  capture_lost: true,
+  invalid_state: true,
+  unknown_session: true,
   unknown_profile: true,
+  too_few_spots: true,
+  playback_failed: true,
+  analysis_failed: true,
+  replaced: true,
+  idle_closed: true,
 };
 
 describe("errorMessage", () => {
