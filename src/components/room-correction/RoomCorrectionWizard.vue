@@ -3,6 +3,7 @@
     <Card class="mx-auto w-full max-w-2xl gap-0 py-0">
       <RcResultFlow
         v-if="resultSession"
+        ref="resultView"
         :session="resultSession"
         :player-name="playerName"
         :run="run"
@@ -36,8 +37,15 @@
           <AlertDescription>{{ sessionErrorMessage }}</AlertDescription>
         </Alert>
 
-        <template v-if="loading">
+        <template v-if="loading || (!session && unsavedFirst)">
+          <RcUnsavedResult
+            v-if="!loading && unsavedFirst"
+            :session="unsavedFirst"
+            @continue="(sessionId) => openSession(sessionId)"
+            @discarded="openProfile"
+          />
           <RcStatusPanel
+            v-else
             tone="busy"
             :title="$t('room_correction.adjust.loading')"
           />
@@ -47,6 +55,16 @@
                 {{ $t("cancel") }}
               </Button>
             </template>
+          </RcActions>
+        </template>
+
+        <template v-else-if="!session && opens">
+          <Alert variant="warning">
+            <TriangleAlert />
+            <AlertDescription>{{ refusal }}</AlertDescription>
+          </Alert>
+          <RcActions>
+            <Button @click="emit('close')">{{ $t("close") }}</Button>
           </RcActions>
         </template>
 
@@ -136,7 +154,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { CircleCheck, TriangleAlert } from "@lucide/vue";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -152,6 +170,7 @@ import {
   restoreSession,
 } from "@/composables/room-correction/useMinimizedSession";
 import { useNativeCapture } from "@/composables/room-correction/useNativeCapture";
+import { useProfileEdit } from "@/composables/room-correction/useProfileEdit";
 import {
   confirmReplace,
   useRoomCorrectionSession,
@@ -172,6 +191,7 @@ import RcSetupStep from "./RcSetupStep.vue";
 import RcStatusPanel from "./RcStatusPanel.vue";
 import RcStepIndicator from "./RcStepIndicator.vue";
 import RcStoppedStep from "./RcStoppedStep.vue";
+import RcUnsavedResult from "./RcUnsavedResult.vue";
 
 const props = defineProps<{
   playerId: string;
@@ -180,10 +200,14 @@ const props = defineProps<{
   joinSessionId?: string;
   // this device's own session with a result, opened again
   resumeSessionId?: string;
+  // a saved profile to adjust, saved in place
+  editProfileId?: string;
 }>();
 const emit = defineEmits<{
   close: [];
   minimize: [sessionId: string, joined: boolean];
+  // the edit session of the profile opened
+  editing: [sessionId: string];
 }>();
 
 type WizardStep = "setup" | "phone_check" | "measuring" | "result";
@@ -209,6 +233,7 @@ const {
   start,
   resume,
   join,
+  edit,
   detach,
   cancel,
   discard,
@@ -217,16 +242,25 @@ const {
 const sessionId = () => session.value?.session_id ?? "";
 const steps = useMeasuring(sessionId, run);
 const capture = useNativeCapture(sessionId);
+const {
+  opening: openingProfile,
+  unsaved: unsavedFirst,
+  open: openEdit,
+} = useProfileEdit(() => props.playerId, edit);
 
 // a session this page opens instead of starting one, until Try again measures anew
-const opens = ref(!!(props.joinSessionId || props.resumeSessionId));
+const opens = ref(
+  !!(props.editProfileId || props.joinSessionId || props.resumeSessionId),
+);
 const opening = ref(false);
 // the user went back from a refused spot to change the test volume
 const settingVolume = ref(false);
 // a microphone this device stopped on purpose is not lost
 const switchingMic = ref(false);
 
-const loading = computed(() => !session.value && opening.value);
+const loading = computed(
+  () => !session.value && (opening.value || openingProfile.value),
+);
 
 const resultSession = computed(() => {
   const current = session.value;
@@ -255,6 +289,7 @@ const canStopCapture = computed(
     session.value?.capture?.platform === "desktop",
 );
 
+const resultView = useTemplateRef("resultView");
 const sessionError = computed(() => {
   const current = session.value;
   if (!current?.error || STOPPED_STATES.has(current.state)) return false;
@@ -266,7 +301,7 @@ const sessionErrorMessage = computed(() => {
   if (current?.state === "cancelled" && !current.error) {
     return $t("room_correction.stopped_elsewhere");
   }
-  return errorMessage(current?.error ?? null);
+  return errorMessage(current?.error ?? null, current);
 });
 
 function finished() {
@@ -312,17 +347,29 @@ async function discardResult() {
   if (!session.value) emit("close");
 }
 
+// an adjust session that stopped is opened again, not measured anew
 function tryAgain() {
-  opens.value = false;
   session.value = null;
+  if (props.editProfileId) void openProfile();
+  else opens.value = false;
+}
+
+async function openProfile() {
+  if (!props.editProfileId) return;
+  await openEdit(props.editProfileId);
+  if (session.value) emit("editing", session.value.session_id);
 }
 
 async function openSession(sessionId: string, own = true) {
   if (minimizedSession.value?.sessionId === sessionId) restoreSession();
+  unsavedFirst.value = null;
   opening.value = true;
   const opened = await (own ? resume(sessionId) : join(sessionId));
   opening.value = false;
-  if (!opened) emit("close");
+  if (opened) return;
+  // the edit session of a reload can be gone, its profile opens again instead
+  if (own && props.editProfileId) void openProfile();
+  else emit("close");
 }
 
 function minimize() {
@@ -337,6 +384,13 @@ function minimize() {
 /** Whether leaving may go ahead now, otherwise asks and calls `leave` once the user agrees. */
 function confirmLeave(leave: () => void): boolean {
   const current = session.value;
+  if (current && !detached.value && resultView.value?.hasChanges) {
+    resultView.value.confirmDrop(async () => {
+      await discard();
+      if (!session.value) leave();
+    });
+    return false;
+  }
   if (!current || detached.value || !LEAVE_ASK_STATES.has(current.state)) {
     return true;
   }
@@ -379,8 +433,9 @@ watch(
 );
 
 onMounted(() => {
-  if (props.joinSessionId) void openSession(props.joinSessionId, false);
-  else if (props.resumeSessionId) void openSession(props.resumeSessionId);
+  if (props.resumeSessionId) void openSession(props.resumeSessionId);
+  else if (props.editProfileId) void openProfile();
+  else if (props.joinSessionId) void openSession(props.joinSessionId, false);
 });
 
 defineExpose({ confirmLeave });

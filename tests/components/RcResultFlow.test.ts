@@ -3,7 +3,7 @@ import RcSaveStep from "@/components/room-correction/RcSaveStep.vue";
 import type { RoomCorrectionVariant } from "@/composables/room-correction/types";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { defineComponent, nextTick, ref } from "vue";
+import { defineComponent, h, nextTick, ref } from "vue";
 import {
   roomCorrectionResult,
   roomCorrectionSession,
@@ -15,7 +15,7 @@ const ResultStep = defineComponent({
   emits: ["save"],
   setup(_, { expose }) {
     expose({ variant: shown });
-    return () => null;
+    return () => h("div");
   },
 });
 
@@ -47,5 +47,40 @@ describe("RcResultFlow", () => {
     await flushPromises();
 
     expect(save).toHaveBeenCalledWith("detailed", "Evening");
+  });
+
+  it("takes no taps on the comparison while an adjusted correction saves", async () => {
+    let finish!: (saved: boolean) => void;
+    const save = vi.fn(
+      () => new Promise<boolean>((resolve) => (finish = resolve)),
+    );
+    const wrapper = shallowMount(RcResultFlow, {
+      props: {
+        session: {
+          ...roomCorrectionSession({
+            state: "result",
+            profile_id: "profile-1",
+          }),
+          result: roomCorrectionResult(),
+        },
+        playerName: "Living room",
+        run: vi.fn(),
+        save,
+        busy: false,
+      },
+      global: {
+        stubs: { RcResultStep: ResultStep },
+        mocks: { $t: (key: string) => key },
+      },
+    });
+    const step = () => wrapper.findComponent(ResultStep).element as HTMLElement;
+
+    wrapper.findComponent(ResultStep).vm.$emit("save");
+    await nextTick();
+    expect(step().inert).toBe(true);
+
+    finish(false);
+    await flushPromises();
+    expect(step().inert).toBe(false);
   });
 });

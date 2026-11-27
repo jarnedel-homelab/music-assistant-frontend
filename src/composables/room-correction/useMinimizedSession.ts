@@ -4,6 +4,7 @@ import {
   commandErrorCode,
   commandErrorMessage,
   ENDED_STATES,
+  errorMessage,
 } from "@/helpers/room_correction";
 import { api, ConnectionState } from "@/plugins/api";
 import { serverClient } from "./serverClient";
@@ -14,6 +15,8 @@ interface MinimizedSession {
   playerId: string;
   // another device runs the session, so leaving its page ends nothing
   joined: boolean;
+  // the saved correction an adjust session changes, opened again when the session is gone
+  profileId: string | null;
   preview: RoomCorrectionVariant | null;
   // a switch of the preview is not heard yet
   switching: boolean;
@@ -33,8 +36,13 @@ function clear() {
 }
 
 function show(updated: RoomCorrectionSession) {
-  if (ENDED_STATES.has(updated.state)) clear();
-  else if (minimized.value) {
+  if (ENDED_STATES.has(updated.state)) {
+    // the server closes an adjust session nobody used for a while, which the bar would just drop
+    if (updated.error === "idle_closed") {
+      toast.info(errorMessage(updated.error, updated));
+    }
+    clear();
+  } else if (minimized.value) {
     minimized.value.preview = updated.preview;
     minimized.value.switching = updated.preview_switching;
     minimized.value.selected = updated.result?.selected ?? null;
@@ -73,6 +81,7 @@ export function minimizeSession(
     sessionId: session.session_id,
     playerId: session.player_id,
     joined,
+    profileId: session.profile_id,
     preview: session.preview,
     switching: session.preview_switching,
     selected: session.result?.selected ?? null,

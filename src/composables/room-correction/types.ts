@@ -55,6 +55,8 @@ export type RoomCorrectionErrorCode =
   | "replaced"
   | "session_exists"
   | "no_pair_cancel"
+  | "not_adjustable"
+  | "unsaved_result"
   | "idle_closed"
   | "unknown";
 
@@ -177,6 +179,7 @@ export interface RoomCorrectionProfile {
   created_at: number;
   variant: RoomCorrectionVariant;
   sound: RoomCorrectionSound;
+  options: RoomCorrectionOptions;
   // its bands can be downloaded as an Equalizer APO file
   equalizer_apo: boolean;
 }
@@ -301,7 +304,7 @@ export interface RoomCorrectionResult {
   follows_speaker: boolean;
 }
 
-// A room correction session: a measurement and its result.
+// A room correction session: a measurement, or a saved correction opened to change it.
 export interface RoomCorrectionSession {
   session_id: string;
   player_id: string;
@@ -324,7 +327,7 @@ export interface RoomCorrectionSession {
   can_skip: boolean;
   can_continue_anyway: boolean;
   can_finish: boolean;
-  // the volume the test signals play at
+  // the volume the test signals play at, 0 in a session of profiles/edit
   volume: number;
   // seconds until the recommended spots are measured and analyzed, null before the phone
   // check passed and once measuring ended
@@ -337,6 +340,8 @@ export interface RoomCorrectionSession {
   sweep: RoomCorrectionSweep | null;
   live_level: RoomCorrectionLiveLevel | null;
   result: RoomCorrectionResult | null;
+  // the saved correction a session of profiles/edit changes, null for a measurement
+  profile_id: string | null;
   // the version the player previews, null while it plays its own sound
   preview: RoomCorrectionVariant | null;
   // a preview or design switch was accepted and is not heard yet

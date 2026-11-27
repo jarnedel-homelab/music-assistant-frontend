@@ -43,8 +43,11 @@ const { state, client, companion } = vi.hoisted(() => ({
     live: null as unknown as Ref<RoomCorrectionSession | null>,
     refusal: null as string | null,
     cancelFails: false,
+    resumeFails: false,
     start: vi.fn(),
+    resume: vi.fn(),
     join: vi.fn(),
+    edit: vi.fn(),
     discard: vi.fn<() => void>(),
     cancel: vi.fn<() => void>(),
   },
@@ -93,12 +96,16 @@ vi.mock(
             return true;
           },
           start: state.start,
-          resume: vi.fn(async () => true),
+          resume: vi.fn(async (sessionId: string) => {
+            state.resume(sessionId);
+            return !state.resumeFails;
+          }),
           join: vi.fn(async (sessionId: string) => {
             state.join(sessionId);
             detached.value = true;
             return true;
           }),
+          edit: state.edit,
           detach: vi.fn(),
           cancel: end(state.cancel),
           discard: end(state.discard),
@@ -126,6 +133,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   state.refusal = null;
   state.cancelFails = false;
+  state.resumeFails = false;
   companion.listCompanionAudioInputs.mockResolvedValue(null);
   companion.stopCompanionCapture.mockResolvedValue(undefined);
   client.finish.mockResolvedValue(undefined);
@@ -133,7 +141,11 @@ beforeEach(() => {
 
 function mountWizard(
   current: RoomCorrectionSession | null,
-  props: { resumeSessionId?: string; joinSessionId?: string } = {},
+  props: {
+    editProfileId?: string;
+    resumeSessionId?: string;
+    joinSessionId?: string;
+  } = {},
 ) {
   state.session = current;
   return shallowMount(RoomCorrectionWizard, {
@@ -413,6 +425,68 @@ describe("RoomCorrectionWizard", () => {
     await nextTick();
 
     expect(wrapper.findComponent(RcSetupStep).exists()).toBe(true);
+  });
+
+  it("says in place why a saved correction did not open, instead of measuring anew", async () => {
+    state.refusal = "This speaker is being measured right now.";
+    state.edit.mockResolvedValue(false);
+    const wrapper = mountWizard(null, { editProfileId: "profile-1" });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(state.refusal);
+    expect(wrapper.findComponent(RcSetupStep).exists()).toBe(false);
+    expect(wrapper.emitted("close")).toBeUndefined();
+  });
+
+  it("names the edit session it opened", async () => {
+    state.edit.mockImplementation(async () => {
+      state.live.value = sessionIn("result", {
+        session_id: "session-7",
+        result: roomCorrectionResult(),
+      });
+      return true;
+    });
+    const wrapper = mountWizard(null, { editProfileId: "profile-1" });
+    await flushPromises();
+
+    expect(wrapper.emitted("editing")).toEqual([["session-7"]]);
+  });
+
+  it("opens the edit session again after a reload, keeping its changes", async () => {
+    mountWizard(sessionIn("result", { result: roomCorrectionResult() }), {
+      editProfileId: "profile-1",
+      resumeSessionId: "session-1",
+    });
+    await flushPromises();
+
+    expect(state.resume).toHaveBeenCalledWith("session-1");
+    expect(state.edit).not.toHaveBeenCalled();
+  });
+
+  it("opens the profile again on Try again after its edit session closed", async () => {
+    const wrapper = mountWizard(
+      sessionIn("cancelled", { error: "idle_closed", profile_id: "profile-1" }),
+      { editProfileId: "profile-1", resumeSessionId: "session-1" },
+    );
+    await flushPromises();
+
+    wrapper.findComponent(RcStoppedStep).vm.$emit("tryAgain");
+    await flushPromises();
+
+    expect(state.edit).toHaveBeenCalledWith("profile-1");
+  });
+
+  it("opens the profile again when the edit session of a reload is gone", async () => {
+    state.resumeFails = true;
+    state.edit.mockResolvedValue(false);
+    const wrapper = mountWizard(null, {
+      editProfileId: "profile-1",
+      resumeSessionId: "session-1",
+    });
+    await flushPromises();
+
+    expect(state.edit).toHaveBeenCalledWith("profile-1");
+    expect(wrapper.emitted("close")).toBeUndefined();
   });
 
   it("asks before it replaces the player's running session", async () => {

@@ -20,12 +20,14 @@
   <RcResultStep
     v-show="!naming"
     ref="resultStep"
+    :inert="saving"
+    :aria-busy="saving"
     :session="session"
     :player-name="playerName"
     :designing="designing"
     :run-preview="preview"
     @design="design"
-    @save="naming = true"
+    @save="pickChoice"
     @discard="emit('discard')"
     @choose-music="emit('chooseMusic')"
   >
@@ -34,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useTemplateRef } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import { Button } from "@/components/ui/button";
 import { CardContent, CardHeader } from "@/components/ui/card";
 import type {
@@ -66,11 +68,34 @@ const { designing, preview, design } = useResultDesign(
   props.run,
 );
 const naming = ref(false);
+// a save ends the comparison, so it takes no taps until the save is done
+const saving = ref(false);
 const resultStep = useTemplateRef("resultStep");
+
+async function pickChoice() {
+  // an adjusted profile keeps its name
+  if (props.session.profile_id) {
+    await saveChoice(null);
+    return;
+  }
+  naming.value = true;
+}
 
 // another device can switch the version while the name is typed
 async function saveChoice(name: string | null) {
   const variant = resultStep.value?.variant;
-  if (variant && (await props.save(variant, name))) emit("saved");
+  if (!variant) return;
+  saving.value = true;
+  try {
+    if (await props.save(variant, name)) emit("saved");
+  } finally {
+    saving.value = false;
+  }
 }
+
+defineExpose({
+  hasChanges: computed(() => !!resultStep.value?.hasChanges),
+  confirmDrop: (drop: () => void | Promise<void>) =>
+    resultStep.value?.confirmDrop(drop),
+});
 </script>

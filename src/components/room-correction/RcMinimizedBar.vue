@@ -110,7 +110,10 @@ function back() {
     params: { playerId: restored.playerId },
     query: restored.joined
       ? { session: restored.sessionId }
-      : { resume: restored.sessionId },
+      : {
+          resume: restored.sessionId,
+          ...(restored.profileId ? { edit: restored.profileId } : {}),
+        },
   });
 }
 </script>
