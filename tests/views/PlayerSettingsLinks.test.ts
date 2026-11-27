@@ -22,6 +22,10 @@ vi.mock("@/plugins/i18n", () => ({
   $t: (key: string) => key,
 }));
 
+vi.mock("@/composables/room-correction/useRoomCorrectionProfiles", () => ({
+  useRoomCorrectionProfiles: () => ({ status: { value: "Sofa" } }),
+}));
+
 // the rules deciding what applies to a player are covered where they live
 vi.mock("@/helpers/player_settings_actions", () => ({
   getPlayerSettingsSections,
@@ -49,6 +53,7 @@ describe("PlayerSettingsLinks", () => {
 
     expect(rowLabels(wrapper)).toEqual([
       "settings.playback.title",
+      "room_correction.title",
       "settings.category.dsp",
       "settings.category.options",
       "settings.category.protocol_settings",
@@ -64,6 +69,7 @@ describe("PlayerSettingsLinks", () => {
     const wrapper = await mountLinks({ hasControls: false });
 
     expect(rowLabels(wrapper)).toEqual([
+      "room_correction.title",
       "settings.category.dsp",
       "settings.category.protocol_settings",
     ]);
@@ -81,6 +87,7 @@ describe("PlayerSettingsLinks", () => {
 
   it.each([
     ["queue", "/settings/editqueue/kitchen"],
+    ["room-correction", "/settings/editplayer/kitchen/room-correction"],
     ["dsp", "/settings/editplayer/kitchen/dsp"],
     ["options", "/settings/editplayer/kitchen/options"],
     ["outputs", "/settings/editplayer/kitchen/outputs"],
@@ -92,6 +99,16 @@ describe("PlayerSettingsLinks", () => {
       wrapper.get(`[data-testid="player-settings-link-${key}"]`).attributes()
         .href,
     ).toBe(path);
+  });
+
+  it("names the room correction that plays", async () => {
+    const wrapper = await mountLinks();
+
+    expect(
+      wrapper
+        .get('[data-testid="player-settings-link-room-correction"] span')
+        .text(),
+    ).toBe("Sofa");
   });
 
   it("reports the DSP the server has on record", async () => {
@@ -147,7 +164,7 @@ function rowLabels(wrapper: LinksWrapper): string[] {
 }
 
 /**
- * The trailing state, which only the DSP row carries.
+ * The trailing state of the DSP row.
  */
 function dspState(wrapper: LinksWrapper): string {
   return wrapper.get('[data-testid="player-settings-link-dsp"] span').text();
