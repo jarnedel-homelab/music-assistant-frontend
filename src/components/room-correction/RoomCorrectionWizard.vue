@@ -102,6 +102,7 @@
           v-else-if="screen === 'volume'"
           :session="session"
           :can-stop-capture="canStopCapture"
+          :run="run"
           :busy="busy"
           @start="steps.startLevel"
           @stop="steps.stopLevel"
@@ -117,6 +118,7 @@
           :inputs="capture.inputs.value"
           :starting="capture.starting.value"
           :mic-error="capture.error.value"
+          :run="run"
           :busy="busy"
           @use-computer="capture.start"
           @refresh-inputs="capture.refresh"
@@ -163,6 +165,7 @@ import type {
   RoomCorrectionMode,
   RoomCorrectionState,
 } from "@/composables/room-correction/types";
+import { pickLastCalibration } from "@/composables/room-correction/useCalibrations";
 import { useMeasuring } from "@/composables/room-correction/useMeasuring";
 import {
   minimizedSession,
@@ -176,7 +179,10 @@ import {
   useRoomCorrectionSession,
 } from "@/composables/room-correction/useRoomCorrectionSession";
 import { errorMessage } from "@/helpers/room_correction";
-import { measuringScreen } from "@/helpers/room_correction_measuring";
+import {
+  measuringScreen,
+  takesCalibration,
+} from "@/helpers/room_correction_measuring";
 import { eventbus } from "@/plugins/eventbus";
 import { store } from "@/plugins/store";
 import { $t } from "@/plugins/i18n";
@@ -257,6 +263,8 @@ const opening = ref(false);
 const settingVolume = ref(false);
 // a microphone this device stopped on purpose is not lost
 const switchingMic = ref(false);
+// a session this page started, until the desktop app records it and it gets the calibration used last
+const calibrationPending = ref<string | null>(null);
 
 const loading = computed(
   () => !session.value && (opening.value || openingProfile.value),
@@ -313,8 +321,23 @@ async function startSession(mode: RoomCorrectionMode, replace = false) {
   const existingId = await start(mode, replace);
   if (existingId) {
     void confirmReplace(existingId, () => startSession(mode, true));
+  } else {
+    calibrationPending.value = session.value?.session_id ?? null;
   }
 }
+
+// a phone records with its own microphone, which the calibration used last does not describe
+watch(
+  () =>
+    session.value?.capture?.platform === "desktop" &&
+    takesCalibration(session.value) &&
+    session.value.session_id === calibrationPending.value,
+  (desktop) => {
+    if (!desktop) return;
+    calibrationPending.value = null;
+    void pickLastCalibration(sessionId, run);
+  },
+);
 
 // the session is gone once cancelled, so the recording is stopped by the id it had
 async function cancelMeasuring() {

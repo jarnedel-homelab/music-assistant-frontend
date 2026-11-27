@@ -80,6 +80,17 @@ export function micSuffix(
   return session?.capture?.platform === "desktop" ? "_mic" : "";
 }
 
+/** Whether a session takes a calibration file now: before a spot is kept, and never for a phone, which the file does not describe. */
+export function takesCalibration(
+  session: Pick<RoomCorrectionSession, "can_set_volume" | "capture">,
+): boolean {
+  const capture = session.capture;
+  return (
+    session.can_set_volume &&
+    (!capture?.connected || capture.platform === "desktop")
+  );
+}
+
 /** What the microphone check advises for the test volume, null when it is fine. */
 export function volumeAdvice(
   session: Pick<RoomCorrectionSession, "checks">,

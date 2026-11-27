@@ -4,19 +4,24 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { roomCorrectionSession } from "../fixtures/roomCorrection";
 
-function mountStep(canFinish: boolean) {
+function mountStep(canFinish: boolean, canSetVolume = true) {
   const wrapper = mount(RcMicStep, {
     props: {
       session: roomCorrectionSession({
         state: "waiting_for_mic",
         can_finish: canFinish,
+        can_set_volume: canSetVolume,
       }),
+      run: async () => true,
       inputs: null,
       starting: false,
       micError: null,
       busy: false,
     },
-    global: { plugins: [i18n] },
+    global: {
+      plugins: [i18n],
+      stubs: { RcCalibration: true },
+    },
   });
   const finish = () =>
     wrapper.findAll("button").find((button) => button.text() === "Finish");
@@ -33,6 +38,14 @@ describe("RcMicStep", () => {
     await finish()!.trigger("click");
 
     expect(wrapper.emitted("finish")).toHaveLength(1);
+  });
+
+  it("offers no calibration change once a spot is kept", () => {
+    const { wrapper } = mountStep(true, false);
+
+    expect(wrapper.findComponent({ name: "RcCalibration" }).exists()).toBe(
+      false,
+    );
   });
 
   it("offers no finish before a spot is kept", () => {

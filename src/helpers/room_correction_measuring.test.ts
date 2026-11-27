@@ -6,7 +6,11 @@ import type {
 } from "@/composables/room-correction/types";
 import { AudioChannel } from "@/plugins/api/interfaces";
 import { roomCorrectionSession } from "../../tests/fixtures/roomCorrection";
-import { issueMessage, measuringScreen } from "./room_correction_measuring";
+import {
+  issueMessage,
+  measuringScreen,
+  takesCalibration,
+} from "./room_correction_measuring";
 
 const UNKNOWN = "Something went wrong with this measurement. Try again.";
 
@@ -143,6 +147,32 @@ describe("issueMessage", () => {
       "The right speaker plays little below 70 Hz, so the correction starts from there.",
     );
   });
+});
+
+describe("takesCalibration", () => {
+  const capture = (platform: "android" | "desktop") => ({
+    connected: true,
+    platform,
+    model: "",
+    level_dbfs: null,
+  });
+
+  it.each([
+    { canSetVolume: true, platform: null, takes: true },
+    { canSetVolume: true, platform: "desktop", takes: true },
+    { canSetVolume: true, platform: "android", takes: false },
+    { canSetVolume: false, platform: "desktop", takes: false },
+  ] as const)(
+    "with a $platform microphone and can_set_volume $canSetVolume: $takes",
+    ({ canSetVolume, platform, takes }) => {
+      expect(
+        takesCalibration({
+          can_set_volume: canSetVolume,
+          capture: platform && capture(platform),
+        }),
+      ).toBe(takes);
+    },
+  );
 });
 
 describe("measuringScreen", () => {
