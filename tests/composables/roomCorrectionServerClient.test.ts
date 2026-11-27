@@ -12,6 +12,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("serverClient.downloadRecordings", () => {
+  it("fetches the zip of the session a profile was saved from", async () => {
+    const fetch = vi.fn(async () => new Response("zip"));
+    vi.stubGlobal("fetch", fetch);
+
+    await serverClient.downloadRecordings("session/1");
+
+    expect(fetch).toHaveBeenCalledWith(
+      "http://ma.local:8095/room_correction/sessions/session%2F1.zip",
+      { headers: { Authorization: "Bearer token-1" } },
+    );
+  });
+});
+
 describe("serverClient.downloadProfileFile", () => {
   it("fetches the file from the server with the user's token", async () => {
     const fetch = vi.fn(async () => new Response("wav"));

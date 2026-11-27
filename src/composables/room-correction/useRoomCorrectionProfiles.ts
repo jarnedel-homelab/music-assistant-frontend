@@ -23,6 +23,7 @@ export function useRoomCorrectionProfiles(playerId: () => string) {
   // count the events, since an answer can be older than one
   let profileEvents = 0;
   let settingEvents = 0;
+  let downloadingRecordings = false;
 
   // the profile that plays, undefined while room correction is off
   const activeProfile = computed(() =>
@@ -114,6 +115,28 @@ export function useRoomCorrectionProfiles(playerId: () => string) {
     }
   }
 
+  // a zip of every recording takes a while, and a second one would only start over
+  async function downloadRecordings(profile: RoomCorrectionProfile) {
+    if (downloadingRecordings) return;
+    downloadingRecordings = true;
+    const progress = toast.loading(
+      $t("room_correction.profiles.downloading_recordings"),
+    );
+    try {
+      saveFile(
+        await serverClient.downloadRecordings(profile.session_id),
+        `${profile.name}-recordings.zip`.replace(UNSAFE_FILE_NAME_CHARS, "-"),
+      );
+      toast.dismiss(progress);
+    } catch {
+      toast.error($t("room_correction.profiles.download_failed"), {
+        id: progress,
+      });
+    } finally {
+      downloadingRecordings = false;
+    }
+  }
+
   watch(
     playerId,
     async (player) => {
@@ -165,6 +188,7 @@ export function useRoomCorrectionProfiles(playerId: () => string) {
     rename,
     remove,
     downloadProfileFile,
+    downloadRecordings,
   };
 }
 

@@ -317,10 +317,16 @@ function finished() {
   emit("close");
 }
 
-async function startSession(mode: RoomCorrectionMode, replace = false) {
-  const existingId = await start(mode, replace);
+async function startSession(
+  mode: RoomCorrectionMode,
+  keepRecordings: boolean,
+  replace = false,
+) {
+  const existingId = await start(mode, keepRecordings, replace);
   if (existingId) {
-    void confirmReplace(existingId, () => startSession(mode, true));
+    void confirmReplace(existingId, () =>
+      startSession(mode, keepRecordings, true),
+    );
   } else {
     calibrationPending.value = session.value?.session_id ?? null;
   }

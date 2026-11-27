@@ -502,7 +502,7 @@ describe("RoomCorrectionWizard", () => {
       return null;
     });
     const wrapper = mountWizard(null);
-    wrapper.findComponent(RcSetupStep).vm.$emit("start", "seat");
+    wrapper.findComponent(RcSetupStep).vm.$emit("start", "seat", false);
     await flushPromises();
 
     state.live.value = sessionIn("level", { capture: PHONE });
@@ -519,7 +519,7 @@ describe("RoomCorrectionWizard", () => {
     client.get.mockRejectedValue(new Error("Disconnected"));
     const wrapper = mountWizard(null);
 
-    wrapper.findComponent(RcSetupStep).vm.$emit("start", "room");
+    wrapper.findComponent(RcSetupStep).vm.$emit("start", "room", true);
     await flushPromises();
     expect(confirmations).toHaveBeenCalledOnce();
     expect(confirmations.mock.calls[0][0].message).toBe(
@@ -528,8 +528,8 @@ describe("RoomCorrectionWizard", () => {
     await confirmations.mock.calls[0][0].onConfirm();
 
     expect(state.start.mock.calls).toEqual([
-      ["room", false],
-      ["room", true],
+      ["room", true, false],
+      ["room", true, true],
     ]);
   });
 });

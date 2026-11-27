@@ -74,13 +74,25 @@
       </li>
     </ul>
 
+    <Field orientation="horizontal" class="rounded-lg border p-4">
+      <FieldContent>
+        <FieldLabel :for="`${formId}-keep`">
+          {{ $t("room_correction.setup.keep_recordings") }}
+        </FieldLabel>
+        <FieldDescription>
+          {{ $t("room_correction.setup.keep_recordings_description") }}
+        </FieldDescription>
+      </FieldContent>
+      <Switch :id="`${formId}-keep`" v-model="keepRecordings" />
+    </Field>
+
     <RcActions>
       <template #start>
         <Button variant="outline" @click="emit('cancel')">
           {{ $t("cancel") }}
         </Button>
       </template>
-      <Button :loading="busy" @click="emit('start', mode)">
+      <Button :loading="busy" @click="emit('start', mode, keepRecordings)">
         {{ $t("room_correction.setup.next") }}
       </Button>
     </RcActions>
@@ -102,6 +114,7 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
 import type { RoomCorrectionMode } from "@/composables/room-correction/types";
 import { $t } from "@/plugins/i18n";
 import RcActions from "./RcActions.vue";
@@ -112,7 +125,7 @@ defineProps<{
   busy: boolean;
 }>();
 const emit = defineEmits<{
-  start: [mode: RoomCorrectionMode];
+  start: [mode: RoomCorrectionMode, keepRecordings: boolean];
   cancel: [];
 }>();
 
@@ -125,4 +138,5 @@ const CHECKLIST = ["speaker_eq", "volume", "music"] as const;
 
 const formId = useId();
 const mode = ref<RoomCorrectionMode>("seat");
+const keepRecordings = ref(false);
 </script>

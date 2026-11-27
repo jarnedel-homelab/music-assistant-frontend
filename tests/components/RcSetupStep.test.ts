@@ -15,12 +15,17 @@ function mountStep(refusal: string | null = null) {
 }
 
 describe("RcSetupStep", () => {
-  it("starts measuring the seat unless the room is picked", async () => {
+  it("starts measuring the seat without keeping recordings unless asked to", async () => {
     const { wrapper, next } = mountStep();
 
     await next.trigger("click");
+    await wrapper.find('[role="switch"]').trigger("click");
+    await next.trigger("click");
 
-    expect(wrapper.emitted("start")).toEqual([["seat"]]);
+    expect(wrapper.emitted("start")).toEqual([
+      ["seat", false],
+      ["seat", true],
+    ]);
   });
 
   it("shows why the server refused to start, in place", () => {

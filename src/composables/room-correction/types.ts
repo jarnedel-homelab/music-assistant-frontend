@@ -178,11 +178,15 @@ export interface RoomCorrectionProfile {
   name: string;
   // epoch seconds
   created_at: number;
+  // the measurement it was saved from
+  session_id: string;
   variant: RoomCorrectionVariant;
   sound: RoomCorrectionSound;
   options: RoomCorrectionOptions;
   // its bands can be downloaded as an Equalizer APO file
   equalizer_apo: boolean;
+  // the recordings of its measurement can be downloaded
+  recordings_kept: boolean;
 }
 
 // A stored microphone calibration file.

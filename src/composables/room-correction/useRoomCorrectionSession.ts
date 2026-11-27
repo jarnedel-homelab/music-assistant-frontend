@@ -92,13 +92,19 @@ export function useRoomCorrectionSession(playerId: () => string) {
   /** Starts a session, resolving to the session the player already has when the server names one. */
   async function start(
     mode: RoomCorrectionMode,
+    keepRecordings: boolean,
     replace = false,
   ): Promise<string | null> {
     running.value++;
     refusal.value = null;
     detached.value = false;
     try {
-      const started = await serverClient.start(playerId(), mode, replace);
+      const started = await serverClient.start(
+        playerId(),
+        mode,
+        keepRecordings,
+        replace,
+      );
       if (unmounted) release(started);
       else {
         watchSession(started.session_id);

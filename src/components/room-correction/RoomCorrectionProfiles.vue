@@ -75,6 +75,7 @@
           @adjust="(profile) => adjust(profile.profile_id)"
           @rename="openRename"
           @download="downloadProfileFile"
+          @download-recordings="downloadRecordings"
           @delete="confirmDelete"
         />
       </Card>
@@ -191,6 +192,7 @@ const {
   rename,
   remove,
   downloadProfileFile,
+  downloadRecordings,
 } = useRoomCorrectionProfiles(() => props.playerId);
 // a change of what plays is heard as late as a DSP change of the owning player
 const { applying } = useDSPApplying(() => setting.value?.player_id);

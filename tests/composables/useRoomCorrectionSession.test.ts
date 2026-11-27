@@ -82,7 +82,7 @@ function mountSession() {
 async function startSession(started: RoomCorrectionSession) {
   const mounted = mountSession();
   client.start.mockResolvedValue(started);
-  await mounted.roomCorrection.start("seat");
+  await mounted.roomCorrection.start("seat", false);
   return mounted;
 }
 
@@ -96,13 +96,31 @@ async function reconnect() {
 }
 
 describe("starting a session", () => {
+  it.each([true, false])(
+    "asks the server to keep the recordings only when told to: %s",
+    async (keep) => {
+      const { wrapper, roomCorrection } = mountSession();
+      client.start.mockResolvedValue(session("waiting_for_mic"));
+
+      await roomCorrection.start("room", keep);
+
+      expect(client.start).toHaveBeenCalledWith(
+        "player-1",
+        "room",
+        keep,
+        false,
+      );
+      wrapper.unmount();
+    },
+  );
+
   it("names the player's session when the server refuses to start another", async () => {
     const { roomCorrection } = mountSession();
     client.start.mockRejectedValue(
       refusal("session_exists", { session_id: "session-0" }),
     );
 
-    expect(await roomCorrection.start("seat")).toBe("session-0");
+    expect(await roomCorrection.start("seat", false)).toBe("session-0");
     expect(roomCorrection.session.value).toBeNull();
     expect(roomCorrection.refusal.value).toBeNull();
   });
@@ -113,7 +131,7 @@ describe("starting a session", () => {
       refusal("grouped_player", { session_id: "session-0" }),
     );
 
-    expect(await roomCorrection.start("seat")).toBeNull();
+    expect(await roomCorrection.start("seat", false)).toBeNull();
     expect(roomCorrection.refusal.value).toBe(
       "This speaker plays in a group. Ungroup it first.",
     );
@@ -125,7 +143,7 @@ describe("starting a session", () => {
       new ApiCommandError("Room correction needs 4 GB of memory", 99),
     );
 
-    await roomCorrection.start("seat");
+    await roomCorrection.start("seat", false);
 
     expect(roomCorrection.refusal.value).toBe(
       "Room correction needs 4 GB of memory",
@@ -138,7 +156,7 @@ describe("starting a session", () => {
     client.start.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const { wrapper, roomCorrection } = mountSession();
 
-    const starting = roomCorrection.start("seat");
+    const starting = roomCorrection.start("seat", false);
     wrapper.unmount();
     answer(session("waiting_for_mic"));
     await starting;
@@ -416,7 +434,7 @@ describe("commands and events", () => {
     client.start.mockResolvedValue(
       session("ready", { session_id: "session-2" }),
     );
-    await roomCorrection.start("seat");
+    await roomCorrection.start("seat", false);
     refuse(refusal("unknown_session"));
     await running;
 
