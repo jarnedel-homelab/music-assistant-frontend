@@ -45,6 +45,20 @@
         :designing="designing"
         @set="(on) => emit('setCorrection', on)"
       />
+      <p
+        v-if="blind"
+        class="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
+      >
+        {{ $t("room_correction.result.listen.preview_blind") }}
+        <Button
+          variant="link"
+          size="sm"
+          class="h-auto p-0"
+          @click="emit('openBlind')"
+        >
+          {{ $t("room_correction.blind.show") }}
+        </Button>
+      </p>
 
       <p
         v-if="quieterDb !== null && quieterDb > 0"
@@ -112,6 +126,8 @@ const props = defineProps<{
   // null while nothing is compared
   correctionOn: boolean | null;
   switching: boolean;
+  // a blind comparison plays, which tells no version
+  blind: boolean;
   designing: boolean;
   adjusting: boolean;
   quieterDb: number | null;
@@ -123,6 +139,7 @@ const emit = defineEmits<{
   about: [];
   discard: [];
   chooseMusic: [];
+  openBlind: [];
 }>();
 
 const player = computed(() => api.players[props.playerId]);

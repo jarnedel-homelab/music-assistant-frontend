@@ -77,6 +77,9 @@ const line = computed(() => {
     return $t("room_correction.result.listen.switching");
   }
   if (correctionOn.value) return $t("room_correction.minimized.on");
+  if (preview === "unknown") {
+    return $t("room_correction.result.listen.preview_blind");
+  }
   return preview === "off"
     ? $t("room_correction.result.listen.preview_off")
     : $t("room_correction.minimized.idle");
