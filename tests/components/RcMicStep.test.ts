@@ -20,7 +20,7 @@ function mountStep(canFinish: boolean, canSetVolume = true) {
     },
     global: {
       plugins: [i18n],
-      stubs: { RcCalibration: true },
+      stubs: { RcPhoneHandover: true, RcCalibration: true },
     },
   });
   const finish = () =>
