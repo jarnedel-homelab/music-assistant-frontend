@@ -30,7 +30,6 @@
         </Button>
       </div>
       <slot />
-      <RcAppVersionHint :tap="IS_MOBILE_UA" />
     </div>
     <RcPhoneHandover
       v-if="!IS_MOBILE_UA"
@@ -38,17 +37,35 @@
       class="border max-sm:justify-self-center"
     />
   </CardContent>
+  <CardFooter
+    class="border-t px-5 py-3 text-sm text-muted-foreground max-sm:px-4 [.border-t]:pt-3"
+  >
+    <i18n-t
+      keypath="room_correction.handover.desktop_app"
+      tag="p"
+      scope="global"
+    >
+      <a
+        :href="DESKTOP_APP_DOCS_URL"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-primary no-underline hover:underline"
+      >
+        {{ $t("room_correction.handover.desktop_app_link") }}
+      </a>
+    </i18n-t>
+  </CardFooter>
 </template>
 
 <script setup lang="ts">
 import { Download } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
-import { CardContent } from "@/components/ui/card";
+import { CardContent, CardFooter } from "@/components/ui/card";
 import { IS_MOBILE_UA } from "@/helpers/device";
-import RcAppVersionHint from "./RcAppVersionHint.vue";
 import RcPhoneHandover from "./RcPhoneHandover.vue";
 
 defineProps<{ playerId: string }>();
 
 const GET_APP_URL = "https://music-assistant.io/mobile/#official-mobile-apps";
+const DESKTOP_APP_DOCS_URL = "https://music-assistant.io/companion-app/";
 </script>
