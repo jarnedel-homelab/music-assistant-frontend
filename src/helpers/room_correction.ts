@@ -100,3 +100,10 @@ export function profileDetails(
   if (sound) parts.push(sound);
   return parts.join(" · ");
 }
+
+export function formatMeasuredAt(epochSeconds: number): string {
+  return new Date(epochSeconds * MS_PER_SECOND).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}

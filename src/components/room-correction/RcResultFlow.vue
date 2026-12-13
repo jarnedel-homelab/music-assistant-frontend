@@ -27,6 +27,7 @@
     @design="design"
     @save="naming = true"
     @discard="emit('discard')"
+    @choose-music="emit('chooseMusic')"
   >
     <slot />
   </RcResultStep>
@@ -58,7 +59,7 @@ const props = defineProps<{
   ) => Promise<boolean>;
   busy: boolean;
 }>();
-const emit = defineEmits<{ saved: []; discard: [] }>();
+const emit = defineEmits<{ saved: []; discard: []; chooseMusic: [] }>();
 
 const { designing, preview, design } = useResultDesign(
   () => props.session,
