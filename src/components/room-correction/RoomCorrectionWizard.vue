@@ -178,7 +178,7 @@ import {
   confirmReplace,
   useRoomCorrectionSession,
 } from "@/composables/room-correction/useRoomCorrectionSession";
-import { errorMessage } from "@/helpers/room_correction";
+import { errorMessage, withKeptRecordings } from "@/helpers/room_correction";
 import {
   measuringScreen,
   takesCalibration,
@@ -430,7 +430,10 @@ function confirmLeave(leave: () => void): boolean {
 function askToStop(end: () => Promise<void>, leave?: () => void) {
   eventbus.emit("deleteConfirmationDialog", {
     title: $t("room_correction.leave.title"),
-    message: $t("room_correction.leave.text"),
+    message: withKeptRecordings(
+      $t("room_correction.leave.text"),
+      session.value,
+    ),
     confirmLabel: $t("room_correction.leave.stop"),
     onConfirm: async () => {
       await end();

@@ -5,6 +5,7 @@ import {
   commandErrorMessage,
   ENDED_STATES,
   isUnsavedResult,
+  withKeptRecordings,
 } from "@/helpers/room_correction";
 import api, { ConnectionState } from "@/plugins/api";
 import { ApiCommandError } from "@/plugins/api/errors";
@@ -297,16 +298,17 @@ export function useRoomCorrectionSession(playerId: () => string) {
 /** Asks before a new session replaces the one the player has. */
 export async function confirmReplace(existingId: string, replace: () => void) {
   // without the running session's details the dialog asks with the general text
-  const unsaved = await serverClient
-    .get(existingId)
-    .then(isUnsavedResult)
-    .catch(() => false);
+  const existing = await serverClient.get(existingId).catch(() => null);
+  const unsaved = existing !== null && isUnsavedResult(existing);
   eventbus.emit("deleteConfirmationDialog", {
     title: $t("room_correction.running.replace_title"),
-    message: $t(
-      unsaved
-        ? "room_correction.unsaved.replace_text"
-        : "room_correction.running.replace_text",
+    message: withKeptRecordings(
+      $t(
+        unsaved
+          ? "room_correction.unsaved.replace_text"
+          : "room_correction.running.replace_text",
+      ),
+      existing,
     ),
     confirmLabel: $t("room_correction.running.replace"),
     onConfirm: replace,
