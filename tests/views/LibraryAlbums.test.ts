@@ -105,4 +105,30 @@ describe("LibraryAlbums", () => {
     expect(listingOf(view).vm).not.toBe(before);
     expect(listingOf(view).props("path")).toBe("librarysingles");
   });
+
+  it("loads albums without waiting for the total and reuses it while scrolling", async () => {
+    const count = Promise.withResolvers<number>();
+    apiMock.getLibraryAlbumsCount.mockReturnValueOnce(count.promise);
+    const view = shallowMount(LibraryAlbums, {
+      global: { mocks: { $t: (key: string) => key } },
+    });
+    const listing = view.findComponent({ name: "ItemsListing" });
+    const loadItems = listing.props("loadPagedData") as (
+      params: LoadDataParams,
+    ) => Promise<unknown>;
+    const page: LoadDataParams = {
+      offset: 0,
+      limit: 50,
+      sortBy: "name",
+      search: "",
+    };
+    await loadItems(page);
+    expect(listing.props("total")).toBeUndefined();
+    count.resolve(80);
+    await flushPromises();
+    await loadItems({ ...page, offset: 50 });
+    expect(listing.props("total")).toBe(80);
+    expect(apiMock.getLibraryAlbumsCount).toHaveBeenCalledOnce();
+    view.unmount();
+  });
 });
