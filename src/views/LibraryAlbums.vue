@@ -1,8 +1,10 @@
 <template>
+  <!-- keyed: the router reuses this view when going from one page to another -->
   <ItemsListing
+    :key="albumGroup.listingPath"
     fill-height
     itemtype="albums"
-    path="libraryalbums"
+    :path="albumGroup.listingPath"
     :show-provider="false"
     :show-favorites-only-filter="true"
     :load-paged-data="loadItems"
@@ -10,17 +12,19 @@
     :sort-listing="ListingType.LIBRARY_ALBUMS"
     library-toolbar
     :update-available="updateAvailable"
-    :title="$t('albums')"
+    :title="$t(albumGroup.titleKey)"
     :allow-key-hooks="true"
     :show-search-button="true"
     :show-genre-filter="true"
-    :icon="Disc3"
+    :icon="pageIcon"
     :restore-state="true"
     :total="total"
-    :show-album-type-filter="true"
+    :show-album-type-filter="albumGroup.types.length > 1"
+    :album-type-filter-options="[...albumGroup.types]"
     :show-provider-filter="true"
   >
-    <template #empty>
+    <!-- its hide button takes the albums page out of the menu, so only there -->
+    <template v-if="group === 'albums'" #empty>
       <LibraryEmptyState :media-type="MediaType.ALBUM" />
     </template>
   </ItemsListing>
@@ -31,6 +35,11 @@ import ItemsListing, { LoadDataParams } from "@/components/ItemsListing.vue";
 import LibraryEmptyState from "@/components/LibraryEmptyState.vue";
 import { onLibrarySyncCompleted } from "@/composables/useLibrarySync";
 import { useListingTotal } from "@/composables/useListingTotal";
+import {
+  ALBUM_GROUPS,
+  requestedAlbumTypes,
+  type AlbumGroupId,
+} from "@/helpers/album_groups";
 import api from "@/plugins/api";
 import {
   EventMessage,
@@ -38,18 +47,33 @@ import {
   ListingType,
   MediaType,
 } from "@/plugins/api/interfaces";
-import { store } from "@/plugins/store";
-import { Disc3 } from "@lucide/vue";
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { Disc, Disc2, Disc3 } from "@lucide/vue";
+import { computed, onBeforeUnmount, onMounted, ref, type Component } from "vue";
 
 defineOptions({
   name: "Albums",
 });
 
+interface Props {
+  // the part of the albums this page lists
+  group?: AlbumGroupId;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  group: "albums",
+});
+
+const PAGE_ICONS: Record<AlbumGroupId, Component> = {
+  albums: Disc3,
+  eps: Disc2,
+  singles: Disc,
+};
+
+const albumGroup = computed(() => ALBUM_GROUPS[props.group]);
+const pageIcon = computed(() => PAGE_ICONS[props.group]);
+
 const updateAvailable = ref<boolean>(false);
-const { total, setTotal, loadTotal } = useListingTotal(
-  store.libraryAlbumsCount,
-);
+const { total, setTotal, loadTotal } = useListingTotal();
 
 onMounted(() => {
   // signal if/when items get added within this library
@@ -83,10 +107,11 @@ const loadItems = async function (params: LoadDataParams) {
     params.offset,
     params.sortField,
     params.sortDirection,
-    params.albumType,
+    requestedAlbumTypes(albumGroup.value, params.albumType),
     params.provider && params.provider.length > 0 ? params.provider : undefined,
     params.genreIds,
     params.randomSeed,
+    albumGroup.value.standaloneOnly,
   );
 };
 
@@ -96,17 +121,14 @@ const loadLetterIndex = function (params: LoadDataParams) {
     search: params.search,
     sort_field: params.sortField,
     sort_direction: params.sortDirection,
-    album_types: params.albumType,
+    album_types: requestedAlbumTypes(albumGroup.value, params.albumType),
+    ...(albumGroup.value.standaloneOnly ? { standalone_only: true } : {}),
     provider: params.provider?.length ? params.provider : undefined,
     genre: params.genreIds,
   });
 };
 
 const setTotals = async function (params: LoadDataParams) {
-  if (!params.favoritesOnly && !params.albumType && !params.provider) {
-    setTotal(store.libraryAlbumsCount);
-    return;
-  }
   // When provider filter is active, we can't get accurate count from the count endpoint
   // The total will be determined by the actual results returned
   if (params.provider && params.provider.length > 0) {
@@ -116,7 +138,8 @@ const setTotals = async function (params: LoadDataParams) {
   await loadTotal(
     api.getLibraryAlbumsCount(
       params.favoritesOnly || undefined,
-      params.albumType || undefined,
+      requestedAlbumTypes(albumGroup.value, params.albumType),
+      albumGroup.value.standaloneOnly,
     ),
   );
 };

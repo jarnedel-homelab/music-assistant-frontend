@@ -357,6 +357,20 @@ export const routes: RouteRecordRaw[] = [
         ],
       },
       {
+        path: "/eps",
+        name: "eps",
+        component: () =>
+          import(/* webpackChunkName: "albums" */ "@/views/LibraryAlbums.vue"),
+        props: { group: "eps" },
+      },
+      {
+        path: "/singles",
+        name: "singles",
+        component: () =>
+          import(/* webpackChunkName: "albums" */ "@/views/LibraryAlbums.vue"),
+        props: { group: "singles" },
+      },
+      {
         path: "/tracks",
         children: [
           {

@@ -159,6 +159,7 @@ export interface LetterIndexFilters {
   genre?: number | number[];
   album_artists_only?: boolean;
   album_types?: Array<AlbumType | string>;
+  standalone_only?: boolean;
   artist_type?: ArtistType;
 }
 
@@ -686,10 +687,12 @@ export class MusicAssistantApi {
   public getLibraryAlbumsCount(
     favorite_only: boolean = false,
     album_types?: Array<AlbumType | string>,
+    standalone_only: boolean = false,
   ): Promise<number> {
     return this.sendCommand("music/albums/count", {
       favorite_only,
       album_types,
+      ...(standalone_only ? { standalone_only } : {}),
     });
   }
   public getLibraryTracksCount(
@@ -1096,6 +1099,7 @@ export class MusicAssistantApi {
     provider?: string | string[],
     genre?: number | number[],
     random_seed?: number,
+    standalone_only: boolean = false,
   ): Promise<Album[]> {
     return this.sendCommand("music/albums/library_items", {
       favorite,
@@ -1108,6 +1112,7 @@ export class MusicAssistantApi {
       provider,
       genre,
       ...(random_seed === undefined ? {} : { random_seed }),
+      ...(standalone_only ? { standalone_only } : {}),
     });
   }
 
