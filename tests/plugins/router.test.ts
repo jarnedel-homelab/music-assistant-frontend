@@ -874,7 +874,7 @@ describe("media details back button", () => {
 
   it("finds the media details routes to check", () => {
     // guards the discovery below against silently matching nothing
-    expect(detailRoutes.length).toBeGreaterThanOrEqual(9);
+    expect(detailRoutes.length).toBeGreaterThanOrEqual(11);
   });
 
   // the views that fall back somewhere fixed name it inline, so a rename in

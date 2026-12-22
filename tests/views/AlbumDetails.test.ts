@@ -1,5 +1,6 @@
 import type { MusicAssistantApi } from "@/plugins/api";
 import {
+  AlbumType,
   EventType,
   ImageType,
   ListingType,
@@ -14,6 +15,7 @@ import type { LoadDataParams } from "@/composables/useItemsListing";
 import AlbumDetails from "@/views/AlbumDetails.vue";
 import { flushPromises, mount, VueWrapper } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryHistory, createRouter, RouterView } from "vue-router";
 import { album } from "../fixtures/album";
 import { providerMapping } from "../fixtures/providerMapping";
 import { track } from "../fixtures/track";
@@ -183,11 +185,47 @@ async function mountDetails(item: Album = ALBUM_WITH_REVIEW) {
   return mountRoute(item.item_id, item.provider);
 }
 
+const EmptyView = { template: "<div />" };
+
+/** A router with the album pages, each on its own record as in the app. */
+function albumRouter() {
+  const detail = (path: string, name: string) => ({
+    path: `${path}/:provider/:itemId`,
+    name,
+    component: AlbumDetails,
+    props: true,
+  });
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/", component: EmptyView },
+      detail("/albums", "album"),
+      detail("/eps", "ep"),
+      detail("/singles", "single"),
+    ],
+  });
+}
+
+/** Opens an address in a routed app, coming from the start page. */
+async function openAddress(address: string) {
+  const router = albumRouter();
+  await router.push("/");
+  await router.push(address);
+  const wrapper = mount(RouterView, {
+    global: { plugins: [router], mocks: { $t: (key: string) => key } },
+  });
+  await flushPromises();
+  return { router, wrapper };
+}
+
 /** Mounts the page on the given route, without staging a response for it. */
 async function mountRoute(itemId: string, provider: string) {
   const wrapper = mount(AlbumDetails, {
     props: { itemId, provider },
-    global: { mocks: { $t: (key: string) => key } },
+    global: {
+      plugins: [albumRouter()],
+      mocks: { $t: (key: string) => key },
+    },
   });
   await flushPromises();
   return wrapper;
@@ -637,5 +675,117 @@ describe("AlbumDetails", () => {
 
     expect(mockBackFromMediaDetails).not.toHaveBeenCalled();
     expect(hero(wrapper).props("item")).toEqual(ALBUM_WITH_REVIEW);
+  });
+
+  describe("address", () => {
+    const EP = album({ item_id: "1", album_type: AlbumType.EP });
+    const SINGLE = album({ item_id: "1", album_type: AlbumType.SINGLE });
+    const ALBUM = album({ item_id: "1", album_type: AlbumType.ALBUM });
+
+    it.each([
+      ["/albums", EP, "/eps"],
+      ["/albums", SINGLE, "/singles"],
+      ["/eps", SINGLE, "/singles"],
+      ["/singles", ALBUM, "/albums"],
+      ["/eps", EP, "/eps"],
+      ["/albums", ALBUM, "/albums"],
+    ])("opened under %s, shows %o under %s", async (from, item, expected) => {
+      mockGetAlbum.mockResolvedValue(item);
+
+      const { router } = await openAddress(`${from}/library/1?genre_ids=2`);
+
+      expect(router.currentRoute.value.fullPath).toBe(
+        `${expected}/library/1?genre_ids=2`,
+      );
+    });
+
+    it("moves without loading the album again or remounting the page", async () => {
+      let resolve!: (item: Album) => void;
+      mockGetAlbum.mockReturnValue(new Promise((done) => (resolve = done)));
+      const { router, wrapper } = await openAddress("/albums/library/1");
+      const page = wrapper.findComponent(AlbumDetails).vm.$el;
+
+      resolve(EP);
+      await flushPromises();
+
+      expect(router.currentRoute.value.name).toBe("ep");
+      expect(wrapper.findComponent(AlbumDetails).vm.$el).toBe(page);
+      expect(mockGetAlbum).toHaveBeenCalledOnce();
+    });
+
+    it("goes back to where the user came from", async () => {
+      mockGetAlbum.mockResolvedValue(EP);
+      const { router } = await openAddress("/albums/library/1");
+      expect(router.currentRoute.value.name).toBe("ep");
+
+      router.back();
+      await flushPromises();
+
+      expect(router.currentRoute.value.path).toBe("/");
+    });
+
+    it("keeps the external address an EP was opened on", async () => {
+      mockGetItem.mockResolvedValue({ ...EP, item_id: "5" });
+
+      const { router } = await openAddress(
+        `/albums/external/${EXTERNAL_ALBUM_ID}`,
+      );
+
+      expect(router.currentRoute.value).toMatchObject({
+        name: "ep",
+        params: { provider: "external", itemId: EXTERNAL_ALBUM_ID },
+      });
+      expect(mockGetItem).toHaveBeenCalledOnce();
+    });
+
+    it("ignores a late album once the page shows another one", async () => {
+      let resolveFirst!: (item: Album) => void;
+      mockGetAlbum.mockReturnValueOnce(
+        new Promise((done) => (resolveFirst = done)),
+      );
+      const { router } = await openAddress("/albums/library/1");
+      mockGetAlbum.mockResolvedValue({ ...ALBUM, item_id: "2" });
+      await router.push("/albums/library/2");
+
+      resolveFirst(EP);
+      await flushPromises();
+
+      expect(router.currentRoute.value.path).toBe("/albums/library/2");
+    });
+
+    it("moves on to an album of another type", async () => {
+      mockGetAlbum.mockResolvedValue(EP);
+      const { router } = await openAddress("/albums/library/1");
+      mockGetAlbum.mockResolvedValue({ ...SINGLE, item_id: "2" });
+
+      await router.push("/albums/library/2");
+      await flushPromises();
+
+      expect(router.currentRoute.value.path).toBe("/singles/library/2");
+    });
+
+    // the next page's code can still be loading when the album comes in
+    it("does not cancel a navigation that is under way", async () => {
+      let resolveAlbum!: (item: Album) => void;
+      let resolvePage!: (page: typeof EmptyView) => void;
+      mockGetAlbum.mockReturnValue(
+        new Promise((done) => (resolveAlbum = done)),
+      );
+      const { router } = await openAddress("/albums/library/1");
+      router.addRoute({
+        path: "/artists",
+        component: () =>
+          new Promise<typeof EmptyView>((done) => (resolvePage = done)),
+      });
+      const leaving = router.push("/artists");
+      await flushPromises();
+
+      resolveAlbum(EP);
+      await flushPromises();
+      resolvePage(EmptyView);
+      await leaving;
+
+      expect(router.currentRoute.value.path).toBe("/artists");
+    });
   });
 });

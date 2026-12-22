@@ -56,11 +56,13 @@ const LISTING_ROUTES: Record<string, string | undefined> = {
   [AUDIOBOOK_ARTIST_ROUTE]: "audiobooks",
   [AUDIOBOOK_ARTIST_LISTING_ROUTE]: "audiobooks",
   collection: "audiobooks",
+  ep: "eps",
   genre: "genres",
   playlist: "playlists",
   podcast: "podcasts",
   podcast_episode: "podcasts",
   radio: "radios",
+  single: "singles",
   track: "tracks",
   tracklisting: "tracks",
 };

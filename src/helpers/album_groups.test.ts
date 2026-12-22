@@ -1,5 +1,13 @@
-import { ALBUM_GROUPS, requestedAlbumTypes } from "@/helpers/album_groups";
-import { AlbumType } from "@/plugins/api/interfaces";
+import {
+  ALBUM_GROUPS,
+  albumDetailRouteName,
+  requestedAlbumTypes,
+} from "@/helpers/album_groups";
+import {
+  AlbumType,
+  MediaType,
+  type MediaItemTypeOrItemMapping,
+} from "@/plugins/api/interfaces";
 import { describe, expect, it } from "vitest";
 
 describe("ALBUM_GROUPS", () => {
@@ -34,5 +42,31 @@ describe("requestedAlbumTypes", () => {
     expect(requestedAlbumTypes(ALBUM_GROUPS.albums, ["single", "ep"])).toEqual(
       ALBUM_GROUPS.albums.types,
     );
+  });
+});
+
+describe("albumDetailRouteName", () => {
+  it.each([
+    [AlbumType.EP, "ep"],
+    [AlbumType.SINGLE, "single"],
+    [AlbumType.ALBUM, "album"],
+    [AlbumType.COMPILATION, "album"],
+    [AlbumType.LIVE, "album"],
+    [AlbumType.SOUNDTRACK, "album"],
+    [AlbumType.UNKNOWN, "album"],
+    // a type a newer server may add
+    ["bootleg", "album"],
+  ])("opens the type %s on the route %s", (album_type, expected) => {
+    expect(
+      albumDetailRouteName({ album_type } as MediaItemTypeOrItemMapping),
+    ).toBe(expected);
+  });
+
+  it("opens a mapping without an album type as a plain album", () => {
+    expect(
+      albumDetailRouteName({
+        media_type: MediaType.ALBUM,
+      } as MediaItemTypeOrItemMapping),
+    ).toBe("album");
   });
 });
