@@ -123,6 +123,7 @@ import {
   StorageLocation,
   TranscriptCue,
   MediaCollection,
+  MediaItemLyrics,
   ArtistType,
 } from "./interfaces";
 
@@ -2023,11 +2024,15 @@ export class MusicAssistantApi {
     });
   }
 
-  public getTrackLyrics(track: Track): Promise<[string | null, string | null]> {
+  public getTrackLyrics(
+    track: Track,
+  ): Promise<[string | null, string | null, MediaItemLyrics[] | null]> {
     // Get lyrics for a track.
-    // Returns a tuple of (lyrics, lrc_lyrics) - plain text and synced lyrics.
+    // Returns plain text, line-synced LRC and word-level lyrics. The server leaves
+    // the last one out unless it is asked for, as older clients cannot read it.
     return this.sendCommand("metadata/get_track_lyrics", {
       track,
+      include_word_lyrics: true,
     });
   }
 
