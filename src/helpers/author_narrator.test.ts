@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { detailRoute, isAuthorOrNarrator } from "./author_narrator";
 import {
+  AlbumType,
   ArtistType,
   MediaType,
   type MediaItemTypeOrItemMapping,
@@ -51,5 +52,19 @@ describe("detailRoute", () => {
     [MediaType.AUDIOBOOK, undefined, { name: "audiobook", params }],
   ])("%s of type %s opens %o", (mediaType, artistType, expected) => {
     expect(detailRoute(item(mediaType, artistType))).toEqual(expected);
+  });
+
+  it.each([
+    [AlbumType.EP, "ep"],
+    [AlbumType.SINGLE, "single"],
+    [AlbumType.LIVE, "album"],
+    [undefined, "album"],
+  ])("an album of type %s opens the route %s", (album_type, name) => {
+    const album = {
+      ...item(MediaType.ALBUM),
+      ...(album_type && { album_type }),
+    } as MediaItemTypeOrItemMapping;
+
+    expect(detailRoute(album)).toEqual({ name, params });
   });
 });

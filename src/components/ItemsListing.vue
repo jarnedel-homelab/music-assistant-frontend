@@ -2422,7 +2422,9 @@ const restoreSettings = async function () {
 
   // get stored/default albumType filter for this itemtype
   if (props.showAlbumTypeFilter === true) {
-    params.value.albumType = prefs.albumType;
+    params.value.albumType = prefs.albumType?.filter((type) =>
+      props.albumTypeFilterOptions.includes(type),
+    );
   }
 
   // the carried-in album types outrank the saved filter, on every restore

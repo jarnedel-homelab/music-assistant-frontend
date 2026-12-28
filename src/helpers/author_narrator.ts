@@ -1,3 +1,4 @@
+import { albumDetailRouteName } from "@/helpers/album_groups";
 import {
   ArtistType,
   MediaType,
@@ -38,5 +39,7 @@ export function detailRoute(
   const role = audiobookArtistRole(item);
   if (role)
     return { name: AUDIOBOOK_ARTIST_ROUTE, params: { ...params, role } };
+  if (item.media_type === MediaType.ALBUM)
+    return { name: albumDetailRouteName(item), params };
   return { name: item.media_type, params };
 }
