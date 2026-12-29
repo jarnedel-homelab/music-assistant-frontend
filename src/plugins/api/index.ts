@@ -131,6 +131,7 @@ import {
   StorageLocation,
   TranscriptCue,
   MediaCollection,
+  MediaItemLyrics,
   ArtistType,
 } from "./interfaces";
 
@@ -172,6 +173,7 @@ export interface LetterIndexFilters {
   genre?: number | number[];
   album_artists_only?: boolean;
   album_types?: Array<AlbumType | string>;
+  standalone_only?: boolean;
   artist_type?: ArtistType;
 }
 
@@ -689,10 +691,12 @@ export class MusicAssistantApi {
   public getLibraryAlbumsCount(
     favorite_only: boolean = false,
     album_types?: Array<AlbumType | string>,
+    standalone_only: boolean = false,
   ): Promise<number> {
     return this.sendCommand("music/albums/count", {
       favorite_only,
       album_types,
+      ...(standalone_only ? { standalone_only } : {}),
     });
   }
   public getLibraryTracksCount(
@@ -1093,6 +1097,7 @@ export class MusicAssistantApi {
     provider?: string | string[],
     genre?: number | number[],
     random_seed?: number,
+    standalone_only: boolean = false,
   ): Promise<Album[]> {
     return this.sendCommand("music/albums/library_items", {
       favorite,
@@ -1105,6 +1110,7 @@ export class MusicAssistantApi {
       provider,
       genre,
       ...(random_seed === undefined ? {} : { random_seed }),
+      ...(standalone_only ? { standalone_only } : {}),
     });
   }
 
@@ -2026,11 +2032,15 @@ export class MusicAssistantApi {
     });
   }
 
-  public getTrackLyrics(track: Track): Promise<[string | null, string | null]> {
+  public getTrackLyrics(
+    track: Track,
+  ): Promise<[string | null, string | null, MediaItemLyrics[] | null]> {
     // Get lyrics for a track.
-    // Returns a tuple of (lyrics, lrc_lyrics) - plain text and synced lyrics.
+    // Returns plain text, line-synced LRC and word-level lyrics. The server leaves
+    // the last one out unless it is asked for, as older clients cannot read it.
     return this.sendCommand("metadata/get_track_lyrics", {
       track,
+      include_word_lyrics: true,
     });
   }
 

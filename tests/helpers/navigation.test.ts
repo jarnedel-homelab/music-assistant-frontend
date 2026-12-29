@@ -90,11 +90,13 @@ describe("backFromMediaDetails", () => {
     ["audiobookartist", "audiobooks"],
     ["audiobookartistlisting", "audiobooks"],
     ["collection", "audiobooks"],
+    ["ep", "eps"],
     ["genre", "genres"],
     ["playlist", "playlists"],
     ["podcast", "podcasts"],
     ["podcast_episode", "podcasts"],
     ["radio", "radios"],
+    ["single", "singles"],
     ["track", "tracks"],
   ])("goes up from %s opened directly to %s", (details, listing) => {
     const { router, back, push } = fakeRouter(details);

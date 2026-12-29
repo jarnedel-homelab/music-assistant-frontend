@@ -133,6 +133,7 @@ import RowsEditor from "@/components/details/RowsEditor.vue";
 import ItemsListing, { LoadDataParams } from "@/components/ItemsListing.vue";
 import MediaItemImages from "@/components/MediaItemImages.vue";
 import ProviderDetails from "@/components/ProviderDetails.vue";
+import { useAlbumGroupRoute } from "@/composables/useAlbumGroupRoute";
 import { useAlbumRowData } from "@/composables/useAlbumRowData";
 import { useDetailItemUpdates } from "@/composables/useDetailItemUpdates";
 import { backFromMediaDetails } from "@/helpers/navigation";
@@ -339,6 +340,8 @@ watch(
     }
   },
 );
+
+useAlbumGroupRoute(itemDetails);
 
 useDetailItemUpdates(itemDetails, {
   get providerItem() {
