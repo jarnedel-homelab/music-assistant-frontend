@@ -196,6 +196,110 @@ describe("PlaylistDetails", () => {
     );
   });
 
+  describe("the pages of the listing", () => {
+    const tracks = Array.from({ length: 120 }, (_, index) =>
+      track({ item_id: `${index}`, name: `Track ${index}` }),
+    );
+    const inOrder: LoadDataParams = {
+      offset: 0,
+      limit: 50,
+      sortBy: "position",
+      sortField: "position" as SortField,
+      sortDirection: "asc" as SortDirection,
+      search: "",
+    };
+
+    async function mountListing() {
+      apiMock.getPlaylistTracks.mockResolvedValue(tracks);
+      const wrapper = await mountDetails(playlistOf("builtin"));
+      expect(apiMock.getPlaylistTracks).toHaveBeenCalledTimes(1);
+      apiMock.getPlaylistTracks.mockClear();
+      return wrapper
+        .findComponent({ name: "ItemsListing" })
+        .props("loadPagedData") as (
+        params: LoadDataParams,
+      ) => Promise<unknown[]>;
+    }
+
+    it("come from the tracks the page loaded", async () => {
+      const loadPagedData = await mountListing();
+
+      expect(await loadPagedData(inOrder)).toEqual(tracks.slice(0, 50));
+      expect(await loadPagedData({ ...inOrder, offset: 100 })).toEqual(
+        tracks.slice(100),
+      );
+      expect(apiMock.getPlaylistTracks).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, Partial<LoadDataParams>]>([
+      ["searched", { search: "live" }],
+      ["sorted", { sortField: "name" as SortField }],
+      ["reversed", { sortDirection: "desc" as SortDirection }],
+    ])("come from the server when %s", async (_, params) => {
+      const loadPagedData = await mountListing();
+
+      await loadPagedData({ ...inOrder, ...params });
+
+      expect(apiMock.getPlaylistTracks).toHaveBeenCalledTimes(1);
+    });
+
+    it("come from the server once the rows are read again", async () => {
+      const loadPagedData = await mountListing();
+      const moved = [...tracks].reverse();
+      apiMock.getPlaylistTracks.mockResolvedValue(moved);
+
+      expect(await loadPagedData({ ...inOrder, reread: true })).toEqual(moved);
+      await loadPagedData({ ...inOrder, offset: 50 });
+
+      expect(apiMock.getPlaylistTracks).toHaveBeenCalledTimes(2);
+    });
+
+    it("come from the refreshed tracks after a refresh", async () => {
+      const loadPagedData = await mountListing();
+      const refreshed = [track({ name: "Updated track" })];
+      apiMock.getPlaylistTracks.mockResolvedValue(refreshed);
+
+      expect(await loadPagedData({ ...inOrder, refresh: true })).toEqual(
+        refreshed,
+      );
+      expect(apiMock.getPlaylistTracks).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("does not list another playlist the page moved on to during a refresh", async () => {
+    const [first, second] = ["playlist-a", "playlist-b"].map((itemId) =>
+      playlist({ ...playlistOf("builtin"), item_id: itemId }),
+    );
+    const wrapper = await mountDetails(first);
+    apiMock.getPlaylist.mockImplementation(async (itemId) =>
+      itemId === first.item_id ? first : second,
+    );
+    let resolveRefresh!: (items: Track[]) => void;
+    apiMock.getPlaylistTracks.mockImplementation(
+      (itemId, _provider, refresh) =>
+        refresh
+          ? new Promise<Track[]>((resolve) => (resolveRefresh = resolve))
+          : Promise.resolve([track({ name: `Track of ${itemId}` })]),
+    );
+    const loadPagedData = wrapper
+      .findComponent({ name: "ItemsListing" })
+      .props("loadPagedData") as (params: LoadDataParams) => Promise<Track[]>;
+
+    const refreshing = loadPagedData({
+      offset: 0,
+      limit: 50,
+      sortBy: "position",
+      sortField: "position" as SortField,
+      search: "",
+      refresh: true,
+    });
+    await wrapper.setProps({ itemId: second.item_id });
+    await flushPromises();
+    resolveRefresh([]);
+
+    expect((await refreshing)[0].name).toBe("Track of playlist-a");
+  });
+
   it("refreshes the shared track snapshot when the listing refreshes", async () => {
     const initialTracks = [track({ name: "Initial track" })];
     const refreshedTracks = [track({ name: "Updated track" })];

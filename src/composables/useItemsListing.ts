@@ -42,6 +42,8 @@ export interface LoadDataParams {
   hideEmptyFilter?: boolean | null;
   hideFullyPlayed?: boolean;
   refresh?: boolean;
+  // reads rows again that may have changed, so no copy kept from before will do
+  reread?: boolean;
   randomSeed?: number;
   albumType?: string[];
   provider?: string[];
@@ -322,7 +324,12 @@ export function useItemsListing(
     };
     let items: MediaItemType[] | undefined;
     try {
-      items = await loadPagedData({ ...params.value, offset: base, limit });
+      items = await loadPagedData({
+        ...params.value,
+        offset: base,
+        limit,
+        reread: true,
+      });
     } catch {
       // the api already reports the failure to the user
     }
