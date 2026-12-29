@@ -439,6 +439,7 @@ import {
   rowSupportsHidePlayed,
   setRowHidePlayed,
 } from "@/components/discover/utils/rowHidePlayed";
+import { rowNeedsPlayRefresh } from "@/components/discover/utils/rowPlayRefresh";
 import FacetedFilter from "@/components/FacetedFilter.vue";
 import PlayerCard from "@/components/PlayerCard.vue";
 import { Button } from "@/components/ui/button";
@@ -999,6 +1000,18 @@ const fetchMissingRowItems = (): Promise<void> =>
 const refreshShownRowItems = (): Promise<void> =>
   fetchRowItems([...shownRecRowIds.value]);
 
+// Re-fetches only the shown rows a playback event can have changed.
+const refreshPlayedRowItems = (): Promise<void> =>
+  fetchRowItems(
+    recommendations.value
+      .filter(
+        (folder) =>
+          shownRecRowIds.value.has(folder.uri) &&
+          rowNeedsPlayRefresh(folder, rowItemsMap.value.get(folder.uri)),
+      )
+      .map((folder) => folder.uri),
+  );
+
 // "Browse by genre": show the 8 genres with the most linked media items
 // (most relevant to the user) rather than the first 8 alphabetically.
 const loadGenres = async () => {
@@ -1035,6 +1048,8 @@ watch(statisticsRowShown, () => loadHasPlays());
 
 let unmounted = false;
 let refreshRecommendationsTimer: ReturnType<typeof setTimeout> | undefined;
+// Kept across reschedules, so a playback event cannot narrow a pending full refresh.
+let fullRefreshPending = false;
 
 const cancelScheduledRecommendationRefresh = () => {
   if (refreshRecommendationsTimer) {
@@ -1043,16 +1058,17 @@ const cancelScheduledRecommendationRefresh = () => {
   }
 };
 
-const scheduleRecommendationRefresh = () => {
+const scheduleRecommendationRefresh = (scope: "all" | "played") => {
+  if (scope === "all") fullRefreshPending = true;
   cancelScheduledRecommendationRefresh();
   refreshRecommendationsTimer = setTimeout(async () => {
     refreshRecommendationsTimer = undefined;
+    const refreshAll = fullRefreshPending;
+    fullRefreshPending = false;
     if (unmounted) return;
-    // Refetches the catalog and the shown rows' content so play-history rows
-    // and rotated picks stay current.
     await loadRecommendationRows();
     if (unmounted) return;
-    await refreshShownRowItems();
+    await (refreshAll ? refreshShownRowItems() : refreshPlayedRowItems());
     if (unmounted) return;
     resolveHeroPicks();
   }, 1500);
@@ -1060,19 +1076,26 @@ const scheduleRecommendationRefresh = () => {
 
 const isFinishedPlaybackEvent = (
   data: unknown,
-): data is { is_playing: false } =>
+): data is { is_playing: false; userid?: string | null } =>
   typeof data === "object" &&
   data !== null &&
   "is_playing" in data &&
   data.is_playing === false;
+
+// play history is per user; an event without a user applies to everyone
+const isForAnotherUser = (userid: string | null | undefined): boolean =>
+  !!userid && userid !== store.currentUser?.user_id;
 
 const unsubscribeRecommendations = api.subscribe(
   EventType.MEDIA_ITEM_PLAYED,
   (evt: EventMessage) => {
     // Only refetch when a track actually finished (is_playing = false),
     // not on the periodic ~30s progress reports that also emit this event.
-    if (isFinishedPlaybackEvent(evt.data)) {
-      scheduleRecommendationRefresh();
+    if (
+      isFinishedPlaybackEvent(evt.data) &&
+      !isForAnotherUser(evt.data.userid)
+    ) {
+      scheduleRecommendationRefresh("played");
     }
   },
 );
@@ -1083,8 +1106,7 @@ const unsubscribePlaylog = api.subscribe(
   EventType.PLAYLOG_UPDATED,
   (evt: EventMessage) => {
     const update = evt.data as PlaylogUpdate | undefined;
-    // per-user playlog: ignore changes belonging to another user (null = everyone)
-    if (update?.userid && update.userid !== store.currentUser?.user_id) return;
+    if (isForAnotherUser(update?.userid)) return;
     const leavesInProgress =
       update && (update.fully_played || update.seconds_played === 0);
     const uri = update?.uri ?? evt.object_id;
@@ -1097,7 +1119,7 @@ const unsubscribePlaylog = api.subscribe(
     }
     // ask the server: not every media type counts as a play in statistics
     if (update?.fully_played) loadHasPlays();
-    scheduleRecommendationRefresh();
+    scheduleRecommendationRefresh("played");
   },
 );
 
@@ -1110,7 +1132,7 @@ const unsubscribeProviderEvents = api.subscribe(
       "event" in evt.data &&
       evt.data.event === "recommendations_updated"
     ) {
-      scheduleRecommendationRefresh();
+      scheduleRecommendationRefresh("all");
     }
   },
 );
