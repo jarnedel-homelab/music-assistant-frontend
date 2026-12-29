@@ -157,6 +157,8 @@ import { providerSupportsPlaylistMove } from "@/plugins/api/helpers";
 import {
   Scope,
   ListingType,
+  SortDirection,
+  SortField,
   type Playlist,
   type SmartPlaylistRules,
 } from "@/plugins/api/interfaces";
@@ -189,6 +191,8 @@ const {
   tracks: playlistTracks,
   load: loadTracks,
   reset: resetTracks,
+  currentTracks,
+  markOutdated,
 } = usePlaylistTracks(() => props);
 const tracksListing = ref<InstanceType<typeof ItemsListing>[]>();
 
@@ -332,6 +336,16 @@ const loadPlaylistTracks = async function (params: LoadDataParams) {
       pendingSnapshotRefreshKey = undefined;
     }
   }
+  // rows that are read again must come from the server, and so must the pages
+  // after them until the page has loaded the changed tracks
+  if (params.reread) markOutdated();
+  // the page may have moved on to another playlist during the refresh
+  const isShown = itemId === props.itemId && provider === props.provider;
+  const loaded =
+    isShown && listsWholePlaylistInOrder(params) ? currentTracks() : undefined;
+  if (loaded) {
+    return (await loaded).slice(params.offset, params.offset + params.limit);
+  }
   return await api.getPlaylistTracks(
     itemId,
     provider,
@@ -344,6 +358,15 @@ const loadPlaylistTracks = async function (params: LoadDataParams) {
     params.sortDirection,
   );
 };
+
+/** Whether the listing asks for the playlist as it is: not searched or sorted. */
+function listsWholePlaylistInOrder(params: LoadDataParams) {
+  return (
+    !params.search &&
+    params.sortField === SortField.POSITION &&
+    params.sortDirection !== SortDirection.DESC
+  );
+}
 
 /** Loads the tracks for the page; a failure is reported by the api. */
 function loadTracksQuietly(refresh = false) {
